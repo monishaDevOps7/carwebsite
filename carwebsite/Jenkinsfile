@@ -11,7 +11,9 @@ pipeline {
 
         stage('Build') {
             steps {
-                sh 'docker build -t carwebsite .'
+                dir('carwebsite') {
+                    sh 'docker build -t carwebsite .'
+                }
             }
         }
 
@@ -23,11 +25,13 @@ pipeline {
 
         stage('Deploy') {
             steps {
-                sh '''
-                docker stop carwebsite || true
-                docker rm carwebsite || true
-                docker run -d --name carwebsite -p 80:80 carwebsite
-                '''
+                dir('carwebsite') {
+                    sh '''
+                    docker stop carwebsite || true
+                    docker rm carwebsite || true
+                    docker run -d --name carwebsite -p 80:80 carwebsite
+                    '''
+                }
             }
         }
     }
