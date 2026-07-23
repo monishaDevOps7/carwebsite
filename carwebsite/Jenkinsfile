@@ -35,8 +35,7 @@ pipeline {
                 echo "Running Tests..."
 
                 sh '''
-                test -f carwebsite/index.html
-                echo "Test Passed"
+                exit 1
                 '''
             }
         }
