@@ -113,6 +113,25 @@ pipeline {
         failure {
             echo "Deployment Failed. Rolling Back..."
 
+            emailext(
+                subject: "Jenkins Build Failed: ${env.JOB_NAME} #${env.BUILD_NUMBER}",
+                body: """
+Hello,
+
+The Jenkins pipeline has FAILED.
+
+Job Name: ${env.JOB_NAME}
+Build Number: ${env.BUILD_NUMBER}
+Build URL: ${env.BUILD_URL}
+
+Please check the Jenkins console output.
+
+Regards,
+Jenkins
+""",
+                to: "monisham2727@gmail.com"
+            )
+
             sh '''
             docker stop carwebsite || true
             docker rm carwebsite || true
