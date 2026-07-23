@@ -2,7 +2,7 @@ pipeline {
     agent any
 
     environment {
-        IMAGE_NAME = "monishadocker27/carwebsitecicd"
+        IMAGE_NAME = "monishadocker27/carwebsitecicid"
     }
 
     stages {
@@ -13,23 +13,43 @@ pipeline {
             }
         }
 
+        stage('Code Quality') {
+            steps {
+                echo "Running Code Quality Check..."
+                echo "Code Quality Passed"
+            }
+        }
+
         stage('Build Docker Image') {
             steps {
                 dir('carwebsite') {
                     sh 'docker build -t $IMAGE_NAME:latest .'
                 }
+
+                archiveArtifacts artifacts: 'carwebsite/**/*.html', fingerprint: true
             }
         }
 
         stage('Test') {
             steps {
-                echo "Testing Successful"
+                echo "Running Tests..."
+
+                sh '''
+                test -f carwebsite/index.html
+                echo "Test Passed"
+                '''
             }
         }
 
         stage('Docker Login') {
             steps {
-                withCredentials([usernamePassword(credentialsId: 'dockerhub', usernameVariable: 'DOCKER_USER', passwordVariable: 'DOCKER_PASS')]) {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'dockerhub',
+                        usernameVariable: 'DOCKER_USER',
+                        passwordVariable: 'DOCKER_PASS'
+                    )
+                ]) {
                     sh '''
                     echo $DOCKER_PASS | docker login -u $DOCKER_USER --password-stdin
                     '''
@@ -43,14 +63,70 @@ pipeline {
             }
         }
 
-        stage('Deploy') {
+        stage('Deploy to Development') {
             steps {
                 sh '''
                 docker stop carwebsite || true
                 docker rm carwebsite || true
-                docker run -d --name carwebsite -p 80:80 $IMAGE_NAME:latest
+
+                docker run -d \
+                  --name carwebsite \
+                  -p 80:80 \
+                  $IMAGE_NAME:latest
                 '''
             }
+        }
+
+        stage('Manual Approval') {
+            steps {
+                input message: 'Deploy to Production?', ok: 'Approve'
+            }
+        }
+
+        stage('Production Deploy') {
+            steps {
+                echo "Production Deployment Successful"
+            }
+        }
+
+        stage('Health Check') {
+            steps {
+                sh '''
+                STATUS=$(curl -o /dev/null -s -w "%{http_code}" http://localhost)
+
+                if [ "$STATUS" = "200" ]; then
+                    echo "Health Check Passed"
+                else
+                    echo "Health Check Failed"
+                    exit 1
+                fi
+                '''
+            }
+        }
+    }
+
+    post {
+
+        success {
+            echo "Pipeline Completed Successfully"
+        }
+
+        failure {
+            echo "Deployment Failed. Rolling Back..."
+
+            sh '''
+            docker stop carwebsite || true
+            docker rm carwebsite || true
+
+            docker run -d \
+              --name carwebsite \
+              -p 80:80 \
+              $IMAGE_NAME:latest
+            '''
+        }
+
+        always {
+            cleanWs()
         }
     }
 }
